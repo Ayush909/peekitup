@@ -1,22 +1,35 @@
 import { open } from 'react-native-nitro-sqlite';
 
-const db = open({ name: 'app.sqlite' });
+const db = open({ name: 'fashion_catalog.sqlite' });
 
-db.execute(`
-  CREATE TABLE IF NOT EXISTS notes (
-    id INTEGER PRIMARY KEY,
-    body TEXT NOT NULL
-  )
-`);
+let initializationPromise: Promise<void> | null = null;
 
-const body = 'Read the docs';
+export async function initializeDatabase() {
+  if (initializationPromise) {
+    return initializationPromise;
+  }
 
-db.execute('INSERT INTO notes (body) VALUES (?)', [body]);
+  initializationPromise = (async () => {
+    await db.executeAsync(`
+      CREATE TABLE IF NOT EXISTS products (
+        id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL,
+        price REAL NOT NULL,
+        description TEXT,
+        category TEXT,
+        image_url TEXT,
+        local_image_path TEXT,
+        updated_at TEXT NOT NULL
+      )
+    `);
+  })();
 
-const { rows } = db.execute<{ id: number; body: string }>(
-  'SELECT id, body FROM notes WHERE body = ?',
-  [body],
-);
+  try {
+    await initializationPromise;
+  } catch (error) {
+    initializationPromise = null;
+    throw error;
+  }
+}
 
-console.log(rows._array);
-db.close();
+export default db;

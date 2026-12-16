@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 import { fetchProducts } from '../services/productApi';
 import { Product } from '../types/product';
+import { initializeDatabase } from '../database/database';
+import { getProducts, saveProducts } from '../database/productRepository';
 
 function ProductListScreen() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -18,18 +20,33 @@ function ProductListScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const loadProducts = useCallback(async () => {
-    console.log('calling');
-    setLoading(true);
     setError(null);
     try {
-      const result = await fetchProducts();
-      setProducts(result);
-    } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('Something went wrong');
+      // 1. initialize database
+      await initializeDatabase();
+
+      // 2. read from cached db
+      const cachedProducts = await getProducts();
+      console.log('cachedProducts from DB: ', cachedProducts);
+      setProducts(cachedProducts);
+
+      try {
+        const remoteProducts = await fetchProducts();
+        console.log('remoteProducts: ', remoteProducts);
+
+        // save into db
+        await saveProducts(remoteProducts);
+
+        // get latest from db
+        const updatedProducts = await getProducts();
+
+        setProducts(updatedProducts);
+      } catch (apierror) {
+        console.log('apierror: ', apierror);
+        setError('Unable to fetch fresh data from api, showing saved products');
       }
+    } catch (dbError) {
+      setError('Unable to load data from db');
     } finally {
       setLoading(false);
     }
