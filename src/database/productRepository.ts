@@ -56,5 +56,18 @@ export async function getProducts(): Promise<Product[]> {
     description: row.description,
     category: row.category,
     image: row.image_url,
+    localImagePath: row.local_image_path,
   }));
+}
+
+export async function updateProductImagePath(
+  productId: number,
+  localImagePath: string,
+): Promise<void> {
+  await db.executeAsync(
+    `UPDATE products
+     SET local_image_path = ?
+     WHERE id = ?`,
+    [localImagePath, productId],
+  );
 }

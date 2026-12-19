@@ -13,6 +13,8 @@ import { fetchProducts } from '../services/productApi';
 import { Product } from '../types/product';
 import { initializeDatabase } from '../database/database';
 import { getProducts, saveProducts } from '../database/productRepository';
+import { cacheProductImages } from '../services/imageSyncService';
+import { getLocalImageUri } from '../services/imageCache';
 
 function ProductListScreen() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -31,6 +33,7 @@ function ProductListScreen() {
       setProducts(cachedProducts);
 
       try {
+        // fetch latest products list from remote url
         const remoteProducts = await fetchProducts();
         console.log('remoteProducts: ', remoteProducts);
 
@@ -39,8 +42,13 @@ function ProductListScreen() {
 
         // get latest from db
         const updatedProducts = await getProducts();
-
         setProducts(updatedProducts);
+
+        // Download images that aren't cached yet
+        await cacheProductImages(updatedProducts);
+
+        const updatedImageProducts = await getProducts();
+        setProducts(updatedImageProducts);
       } catch (apierror) {
         console.log('apierror: ', apierror);
         setError('Unable to fetch fresh data from api, showing saved products');
@@ -108,11 +116,19 @@ function ProductListScreen() {
         renderItem={({ item }) => (
           <View style={styles.card}>
             <View style={styles.imageContainer}>
-              <Image
-                source={{ uri: item.image }}
-                style={styles.image}
-                resizeMode="contain"
-              />
+              {item.localImagePath ? (
+                <Image
+                  source={{
+                    uri: getLocalImageUri(item.localImagePath),
+                  }}
+                  style={styles.image}
+                  resizeMode="contain"
+                />
+              ) : (
+                <View style={styles.imagePlaceholder}>
+                  <Text>Image not downloaded</Text>
+                </View>
+              )}
             </View>
 
             <Text style={styles.category}>{item.category.toUpperCase()}</Text>
@@ -181,6 +197,12 @@ const styles = StyleSheet.create({
   image: {
     width: '100%',
     height: '100%',
+  },
+  imagePlaceholder: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F5F2ED',
   },
   category: {
     fontSize: 9,
